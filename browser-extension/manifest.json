@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "PoliteSentence – Gợi ý câu lịch sự",
+  "version": "1.0.0",
+  "description": "Viết tin nhắn trong Teams, Slack hay bất kỳ ô nhập nào, rồi chọn một phiên bản lịch sự hơn do Claude gợi ý.",
+  "permissions": ["storage", "activeTab"],
+  "host_permissions": ["https://api.anthropic.com/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ],
+  "commands": {
+    "polish-text": {
+      "suggested_key": { "default": "Ctrl+Shift+Y", "mac": "Command+Shift+Y" },
+      "description": "Gợi ý phiên bản lịch sự cho đoạn đang viết"
+    }
+  },
+  "options_page": "options.html",
+  "action": { "default_title": "PoliteSentence – Cài đặt", "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png" } },
+  "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
+}
