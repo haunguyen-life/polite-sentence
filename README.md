@@ -8,6 +8,7 @@ Viết tin nhắn trong Teams, Slack, Outlook hay bất kỳ app Windows nào, b
 |---|---|
 | [`windows/`](windows) | App Windows viết bằng Rust: một file `.exe` (~430 KB) chạy ở khay hệ thống, không cần cài thêm gì |
 | [`browser-extension/`](browser-extension) | Extension Chrome/Edge cho Teams/Slack bản web |
+| [`ios/`](ios) | Phím tắt "Polite" cho iPhone (app Phím tắt/Shortcuts): bôi đen → Chia sẻ → chọn câu lịch sự |
 
 ## Cài đặt app Windows
 
