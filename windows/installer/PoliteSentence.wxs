@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  PoliteSentence installer (WiX v3 syntax, built with `wixl` from msitools).
+  Per-user install: no admin rights needed. Installs to %LOCALAPPDATA%\Programs\PoliteSentence,
+  adds a Start menu shortcut, starts with Windows (HKCU Run) and launches the app after install.
+
+  Build:  wixl -a x64 -D Version=1.1.0 -D ExePath=path\to\PoliteSentence.exe -o PoliteSentence.msi PoliteSentence.wxs
+  Silent install without autostart:  msiexec /i PoliteSentence.msi /qn ADDLOCAL=Main LAUNCHAPP=0
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*"
+           Name="PoliteSentence"
+           Language="1033"
+           Codepage="1252"
+           Version="$(var.Version)"
+           Manufacturer="PoliteSentence"
+           UpgradeCode="6B1F3C2A-8E4D-4B7A-9C55-2F0E5A7D9B31">
+
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser"
+             Description="PoliteSentence - polite rewrites for any Windows app" Comments="Per-user install" />
+
+    <Media Id="1" Cabinet="app.cab" EmbedCab="yes" />
+
+    <Icon Id="AppIcon" SourceFile="../PoliteSentence.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/haunguyen-life/polite-sentence" />
+    <Property Id="LAUNCHAPP" Value="1" />
+
+    <Condition Message="A newer version of PoliteSentence is already installed.">NOT NEWERVERSIONFOUND</Condition>
+
+    <!-- Upgrades: remove any older version first, refuse to downgrade -->
+    <Upgrade Id="6B1F3C2A-8E4D-4B7A-9C55-2F0E5A7D9B31">
+      <UpgradeVersion Minimum="0.0.0" Maximum="$(var.Version)" IncludeMinimum="yes" IncludeMaximum="yes" Property="OLDERVERSIONFOUND" />
+      <UpgradeVersion Minimum="$(var.Version)" IncludeMinimum="no" OnlyDetect="yes" Property="NEWERVERSIONFOUND" />
+    </Upgrade>
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="ProgramsDir" Name="Programs">
+          <Directory Id="INSTALLDIR" Name="PoliteSentence" />
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder" />
+    </Directory>
+
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="MainExe" Guid="0C7E2B5D-3A41-4F86-B1D2-6E9A0F4C8D17">
+        <File Id="PoliteSentenceExe" Name="PoliteSentence.exe" Source="$(var.ExePath)" />
+        <RegistryValue Root="HKCU" Key="Software\PoliteSentence" Name="InstallDir" Type="string" Value="[INSTALLDIR]" KeyPath="yes" />
+        <RemoveFolder Id="RemoveInstallDir" On="uninstall" />
+      </Component>
+    </DirectoryRef>
+
+    <DirectoryRef Id="ProgramMenuFolder">
+      <Component Id="StartMenuShortcut" Guid="9A3D6F12-7B5E-4C28-8E41-D0B7C2A95F63">
+        <Shortcut Id="AppShortcut" Name="PoliteSentence" Description="Polite rewrites for what you type (Ctrl+Shift+Y)"
+                  Target="[INSTALLDIR]PoliteSentence.exe" WorkingDirectory="INSTALLDIR" Icon="AppIcon" />
+        <RegistryValue Root="HKCU" Key="Software\PoliteSentence" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <!-- Start with Windows. The app's "Chạy cùng Windows" menu item edits the same value. -->
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="Autostart" Guid="4E8B1A73-2C9D-4F05-A6E3-81D5B7C0E29A">
+        <RegistryValue Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="PoliteSentence"
+                       Type="string" Value="&quot;[INSTALLDIR]PoliteSentence.exe&quot; --autostart" />
+        <RegistryValue Root="HKCU" Key="Software\PoliteSentence" Name="AutostartInstalled" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <Feature Id="Main" Title="PoliteSentence" Level="1">
+      <ComponentRef Id="MainExe" />
+      <ComponentRef Id="StartMenuShortcut" />
+    </Feature>
+    <Feature Id="Autostart" Title="Start with Windows" Level="1">
+      <ComponentRef Id="Autostart" />
+    </Feature>
+
+    <!-- Close a running copy before files are replaced or removed -->
+    <CustomAction Id="QuitRunningApp" FileKey="PoliteSentenceExe" ExeCommand="--quit" Execute="immediate" Return="ignore" />
+    <!-- Start the app (tray icon) after install / upgrade -->
+    <CustomAction Id="LaunchApp" FileKey="PoliteSentenceExe" ExeCommand="" Execute="immediate" Return="asyncNoWait" />
+
+    <InstallExecuteSequence>
+      <Custom Action="QuitRunningApp" Sequence="1390">Installed</Custom>
+      <RemoveExistingProducts After="InstallInitialize" />
+      <Custom Action="LaunchApp" After="InstallFinalize">LAUNCHAPP="1" AND NOT (REMOVE~="ALL")</Custom>
+    </InstallExecuteSequence>
+  </Product>
+</Wix>

@@ -92,9 +92,27 @@ fn with<R>(f: impl FnOnce(&mut App) -> R) -> Option<R> {
 
 // ---------------------------------------------------------------- entry
 fn main() {
+    let args: Vec<String> = std::env::args().skip(1).map(|a| a.to_ascii_lowercase()).collect();
+    let autostart_launch = args.iter().any(|a| a == "--autostart");
     unsafe {
+        if args.iter().any(|a| a == "--quit") {
+            // Used by the installer before an upgrade or uninstall: ask a running copy to exit.
+            let cls = w("PoliteSentenceMain");
+            for _ in 0..50 {
+                let h = FindWindowW(cls.as_ptr(), null());
+                if h.is_null() {
+                    break;
+                }
+                PostMessageW(h, WM_CLOSE, 0, 0);
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            return;
+        }
         let mutex = CreateMutexW(null(), 1, w("Local\\PoliteSentence_SingleInstance").as_ptr());
         if GetLastError() == ERROR_ALREADY_EXISTS {
+            if autostart_launch {
+                return;
+            }
             MessageBoxW(null_mut(), w("PoliteSentence đang chạy rồi.\nXem biểu tượng ở khay hệ thống (góc phải dưới màn hình).").as_ptr(), w("PoliteSentence").as_ptr(), MB_ICONINFORMATION);
             return;
         }
@@ -129,7 +147,7 @@ fn main() {
         if no_key {
             balloon("Chào bạn!", "Dán Claude API key vào cửa sổ Cài đặt để bắt đầu.", NIIF_INFO);
             open_settings();
-        } else if hk_ok {
+        } else if hk_ok && !autostart_launch {
             let hk = with(|a| a.cfg.hotkey.clone()).unwrap_or_default();
             balloon("PoliteSentence đang chạy", &format!("Viết tin nhắn ở bất kỳ đâu rồi bấm {} để có phiên bản lịch sự hơn.", hk), NIIF_INFO);
         }
@@ -255,6 +273,15 @@ unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
                 WM_LBUTTONDBLCLK => open_settings(),
                 _ => {}
             }
+            0
+        }
+        WM_CLOSE => {
+            tray_add(NIM_DELETE);
+            PostQuitMessage(0);
+            0
+        }
+        WM_ENDSESSION if wp != 0 => {
+            tray_add(NIM_DELETE);
             0
         }
         WM_TIMER if wp == TIMER_RESTORE => {

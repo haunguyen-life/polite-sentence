@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version, e.g. v1.0.0 (creates the tag and the release)'
+        description: 'Release version, e.g. v1.1.0 (creates the tag and the release)'
         required: true
-        default: 'v1.0.0'
+        default: 'v1.1.0'
 
 permissions:
   contents: write
@@ -32,20 +32,50 @@ jobs:
         with:
           name: PoliteSentence-exe
           path: windows/target/release/PoliteSentence.exe
-      - name: Package release files
-        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
-        shell: pwsh
-        working-directory: .
+
+  msi:
+    needs: windows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: PoliteSentence-exe
+          path: exe
+      - name: Build MSI
         run: |
-          New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item windows/target/release/PoliteSentence.exe dist/
-          Compress-Archive -Path windows/target/release/PoliteSentence.exe, README.md -DestinationPath dist/PoliteSentence-windows.zip
-          Compress-Archive -Path browser-extension/* -DestinationPath dist/PoliteSentence-browser-extension.zip
+          sudo apt-get update -qq && sudo apt-get install -y -qq wixl
+          VERSION=$(grep -m1 '^version' windows/Cargo.toml | cut -d'"' -f2)
+          cd windows/installer
+          wixl -a x64 -D Version=$VERSION -D ExePath=../../exe/PoliteSentence.exe -o ../../PoliteSentence-$VERSION.msi PoliteSentence.wxs
+          ls -la ../../*.msi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PoliteSentence-msi
+          path: PoliteSentence-*.msi
+
+  release:
+    needs: [windows, msi]
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Package release files
+        run: |
+          mkdir dist
+          cp artifacts/PoliteSentence-exe/PoliteSentence.exe dist/
+          cp artifacts/PoliteSentence-msi/*.msi dist/
+          zip -j dist/PoliteSentence-windows.zip dist/PoliteSentence.exe README.md
+          (cd browser-extension && zip -r ../dist/PoliteSentence-browser-extension.zip .)
+          ls -la dist
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
           files: |
+            dist/*.msi
             dist/PoliteSentence.exe
             dist/PoliteSentence-windows.zip
             dist/PoliteSentence-browser-extension.zip

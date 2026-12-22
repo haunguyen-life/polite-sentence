@@ -248,7 +248,7 @@ pub fn set_autostart(on: bool) {
         unsafe {
             if on {
                 let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_default();
-                let val = w(&format!("\"{}\"", exe));
+                let val = w(&format!("\"{}\" --autostart", exe));
                 RegSetValueExW(hk, w(RUN_VALUE).as_ptr(), 0, REG_SZ, val.as_ptr() as *const u8, (val.len() * 2) as u32);
             } else {
                 RegDeleteValueW(hk, w(RUN_VALUE).as_ptr());
